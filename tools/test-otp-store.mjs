@@ -50,6 +50,11 @@ const vault = await import("../src/lib/vault.js");
 const store = await import("../src/lib/otp-store.js");
 const { otpAction } = await import("../src/background/otp.js");
 const { totp } = await import("../src/lib/totp.js");
+const devicePrefs = await import("../src/lib/device-prefs.js");
+
+// 기본값은 「잠그지 않음 (이 PC 기억)」 — 아래 시간 잠금 검증은 사용자가 시간 잠금을 고른 상태로 돌린다
+eq((await devicePrefs.getDevicePrefs()).otpNeverLock, true, "기본값: OTP 잠그지 않음");
+await devicePrefs.setDevicePrefs({ otpNeverLock: false });
 
 let qrText = null; // 가짜 QR 해석 결과 (실제로는 오프스크린 문서가 jsQR 로 해석)
 const decoded = [];
@@ -200,7 +205,7 @@ eq(store.normalizeOtpSettings({ autoLockMinutes: 480 }).autoLockMinutes, 240, "4
 console.log("잠그지 않음 (이 PC 기억)");
 const { L_OTP_DEK } = await import("../src/lib/device-prefs.js");
 const backup = await import("../src/lib/backup.js");
-eq(local.data.has(L_OTP_DEK), false, "기본은 디스크에 DEK 를 두지 않음");
+eq(local.data.has(L_OTP_DEK), false, "시간 잠금이면 디스크에 DEK 를 두지 않음");
 eq((await call({ type: "OTP_SET_NEVER_LOCK", on: true })).ok, true, "옵션 켜기");
 eq(local.data.has(L_OTP_DEK), true, "풀린 상태에서 켜면 바로 기억");
 let ost = await call({ type: "OTP_STATUS" });

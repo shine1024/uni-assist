@@ -14,12 +14,18 @@ export const L_OTP_DEK = "ua_device_otp_dek"; // { dekB64, ct } — ct 가 OTP �
 
 export const NEVER_LOCK = "never"; // 자동 잠금 선택지 값
 
+// 기본값: 잠그지 않음(켜짐). 사용자가 시간 잠금을 고른 경우(false 로 저장)만 끈다.
+export const DEFAULT_NEVER_LOCK = true;
+
+const pref = (p, k) => (p && typeof p[k] === "boolean" ? p[k] : DEFAULT_NEVER_LOCK);
+
 export async function getDevicePrefs() {
   const { [L_DEVICE_PREFS]: p } = await chrome.storage.local.get(L_DEVICE_PREFS);
-  return { vaultNeverLock: !!(p && p.vaultNeverLock), otpNeverLock: !!(p && p.otpNeverLock) };
+  return { vaultNeverLock: pref(p, "vaultNeverLock"), otpNeverLock: pref(p, "otpNeverLock") };
 }
 
+/** 바꾼 항목만 저장한다 — 고르지 않은 쪽은 저장하지 않아야 기본값을 따른다 */
 export async function setDevicePrefs(patch) {
-  const cur = await getDevicePrefs();
-  await chrome.storage.local.set({ [L_DEVICE_PREFS]: { ...cur, ...patch } });
+  const { [L_DEVICE_PREFS]: p } = await chrome.storage.local.get(L_DEVICE_PREFS);
+  await chrome.storage.local.set({ [L_DEVICE_PREFS]: { ...(p && typeof p === "object" ? p : {}), ...patch } });
 }

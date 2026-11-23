@@ -211,13 +211,19 @@ export function toMatchPatterns(sites, opts) {
   return out;
 }
 
-/** CSS 셀렉터 유효성 검증 (브라우저·Node 공통: Node에는 document가 없으므로 선택적) */
+/** 같은 출처 iframe 경로 구분자: "iframe셀렉터 >>> 안쪽셀렉터" (content/picker.js·autofill.js 와 같은 규칙) */
+export const FRAME_SEP = /\s*>>>\s*/;
+
+/** CSS 셀렉터 유효성 검증 (브라우저·Node 공통: Node에는 document가 없으므로 선택적). 프레임 경로는 조각마다 검사 */
 export function isValidSelector(sel) {
   const s = String(sel || "").trim();
   if (!s) return false;
+  const parts = s.split(FRAME_SEP);
+  if (parts.some((p) => !p)) return false;
   if (typeof document !== "undefined" && document.createDocumentFragment) {
     try {
-      document.createDocumentFragment().querySelector(s);
+      const frag = document.createDocumentFragment();
+      parts.forEach((p) => frag.querySelector(p));
       return true;
     } catch (_) {
       return false;

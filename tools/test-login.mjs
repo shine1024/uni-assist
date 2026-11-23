@@ -204,6 +204,9 @@ console.log("login-match: isValidSelector");
 eq(isValidSelector("#id > input[name=\"q\"]"), true, "정상 셀렉터");
 eq(isValidSelector(""), false, "빈 셀렉터 거부");
 eq(isValidSelector("div { color: red }"), false, "CSS 블록 거부");
+eq(isValidSelector("#iframeLoginPassword >>> #p"), true, "같은 출처 iframe 경로 셀렉터");
+eq(isValidSelector("#a >>> "), false, "프레임 경로 끝이 비면 거부");
+eq(isValidSelector(">>> #p"), false, "프레임 경로 앞이 비면 거부");
 
 // ---- login-store ----------------------------------------------------------
 console.log("login-store: sync 항목 용량");

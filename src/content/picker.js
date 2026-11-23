@@ -13,6 +13,51 @@
   let hint = null;
   let currentEl = null;
 
+  // ---- 같은 출처 iframe 경로 ------------------------------------------------
+  // 셀렉터 "A >>> B" = 문서에서 iframe A 를 찾고, 그 iframe 문서 안에서 B 를 찾는다(여러 단계 가능).
+  // 같은 출처(contentDocument 접근 가능) iframe 만 다룬다 — 다른 출처 iframe 은 브라우저가 막는다.
+  const FRAME_SEP = /\s*>>>\s*/;
+
+  function frameDoc(el) {
+    if (!el || !/^(IFRAME|FRAME)$/.test(el.tagName)) return null;
+    try {
+      return el.contentDocument || null;
+    } catch (_) {
+      return null; // 다른 출처
+    }
+  }
+
+  /** 프레임 경로를 따라 마지막 조각과 맞는 요소들. 셀렉터 문법이 틀리면 예외 */
+  function deepAll(selector) {
+    const parts = String(selector).split(FRAME_SEP);
+    let doc = document;
+    for (let i = 0; i < parts.length - 1; i++) {
+      doc = frameDoc(doc.querySelector(parts[i]));
+      if (!doc) return [];
+    }
+    return Array.from(doc.querySelectorAll(parts[parts.length - 1]));
+  }
+
+  /** 문서 → 그 문서를 담은 iframe 요소 (선택 모드에서 리스너를 붙인 프레임만) */
+  const frameOwner = new Map();
+
+  /** 프레임 문서 안 요소의 화면 위치를 최상위 문서 좌표로 */
+  function topRect(el) {
+    const r = el.getBoundingClientRect();
+    let top = r.top;
+    let left = r.left;
+    let doc = el.ownerDocument;
+    while (doc && doc !== document && frameOwner.has(doc)) {
+      const f = frameOwner.get(doc);
+      const fr = f.getBoundingClientRect();
+      const cs = f.ownerDocument.defaultView.getComputedStyle(f);
+      top += fr.top + f.clientTop + (parseFloat(cs.paddingTop) || 0);
+      left += fr.left + f.clientLeft + (parseFloat(cs.paddingLeft) || 0);
+      doc = f.ownerDocument;
+    }
+    return { top, left, width: r.width, height: r.height, bottom: top + r.height };
+  }
+
   // ---- 셀렉터 생성 -------------------------------------------------------
   function esc(s) {
     return window.CSS && CSS.escape ? CSS.escape(s) : String(s).replace(/[^\w-]/g, "\\$&");
@@ -75,22 +120,29 @@
     return `${tag}:nth-of-type(${sameTag.indexOf(node) + 1})`;
   }
 
+  /** iframe 안 요소면 "iframe 셀렉터 >>> 안쪽 셀렉터" */
   function buildSelector(el) {
-    if (!(el instanceof Element)) return null;
+    if (!el || el.nodeType !== 1) return null; // 다른 프레임 요소는 instanceof Element 가 거짓
+    const doc = el.ownerDocument;
+    const inner = buildLocalSelector(el, doc);
+    const owner = doc !== document && frameOwner.get(doc);
+    return owner ? buildSelector(owner) + " >>> " + inner : inner;
+  }
 
+  function buildLocalSelector(el, doc) {
     // 문서 전체에서 유일한 앵커가 있으면 짧고 안정적인 셀렉터로 끝낸다.
     const anchors = [];
     if (el.id) anchors.push("#" + esc(el.id));
     anchors.push(...attrCandidates(el));
     for (const a of anchors) {
       try {
-        if (document.querySelectorAll(a).length === 1) return a;
+        if (doc.querySelectorAll(a).length === 1) return a;
       } catch (_) {}
     }
 
     const parts = [];
     let node = el;
-    while (node && node.nodeType === 1 && node !== document.documentElement) {
+    while (node && node.nodeType === 1 && node !== doc.documentElement) {
       if (node.id) {
         parts.unshift("#" + esc(node.id));
         break; // id를 고유 앵커로 사용
@@ -99,7 +151,7 @@
       // 여기까지의 경로가 문서에서 이미 유일하면 더 올라가지 않는다(짧고 안정적).
       const sel = parts.join(" > ");
       try {
-        if (document.querySelectorAll(sel).length === 1) return sel;
+        if (doc.querySelectorAll(sel).length === 1) return sel;
       } catch (_) {}
       node = node.parentElement;
     }
@@ -142,7 +194,7 @@
   function resolve(selector, index) {
     let list;
     try {
-      list = document.querySelectorAll(selector);
+      list = deepAll(selector);
     } catch (e) {
       return null;
     }
@@ -171,7 +223,7 @@
 
   function moveOverlay(el) {
     if (!el || !overlay) return;
-    const r = el.getBoundingClientRect();
+    const r = topRect(el);
     overlay.style.top = `${r.top}px`;
     overlay.style.left = `${r.left}px`;
     overlay.style.width = `${r.width}px`;
@@ -188,6 +240,8 @@
     if (!picking) return;
     const el = e.target;
     if (el === overlay || el === label || el === hint) return;
+    // 같은 출처 iframe 위에 올라가면 그 안에도 리스너를 붙인다(나중에 생긴 iframe 포함)
+    if (attachFrame(el)) return;
     currentEl = el;
     moveOverlay(el);
   }
@@ -208,22 +262,42 @@
     }
   }
 
+  function listen(doc, on) {
+    const fn = on ? "addEventListener" : "removeEventListener";
+    doc[fn]("mousemove", onMove, true);
+    doc[fn]("click", onClick, true);
+    doc[fn]("keydown", onKey, true);
+  }
+
+  /** 같은 출처 iframe 이면 그 문서(와 안쪽 iframe)에 선택 리스너를 붙인다. 새로 붙였으면 true */
+  function attachFrame(el) {
+    const doc = frameDoc(el);
+    if (!doc || frameOwner.has(doc) || !doc.documentElement) return false;
+    frameOwner.set(doc, el);
+    listen(doc, true);
+    doc.querySelectorAll("iframe, frame").forEach(attachFrame);
+    return true;
+  }
+
   function startPick(ruleId) {
     pickRuleId = ruleId;
     picking = true;
     ensureUI();
     document.documentElement.classList.add("__ua-picking");
-    document.addEventListener("mousemove", onMove, true);
-    document.addEventListener("click", onClick, true);
-    document.addEventListener("keydown", onKey, true);
+    listen(document, true);
+    document.querySelectorAll("iframe, frame").forEach(attachFrame);
   }
 
   function stopPickListeners() {
     picking = false;
     document.documentElement.classList.remove("__ua-picking");
-    document.removeEventListener("mousemove", onMove, true);
-    document.removeEventListener("click", onClick, true);
-    document.removeEventListener("keydown", onKey, true);
+    listen(document, false);
+    for (const doc of frameOwner.keys()) {
+      try {
+        listen(doc, false);
+      } catch (_) {}
+    }
+    frameOwner.clear();
     removeUI();
   }
 
@@ -235,12 +309,12 @@
 
   function finishPick(el) {
     const id = pickRuleId;
+    const selector = buildSelector(el); // 프레임 경로가 필요하므로 리스너(frameOwner)를 정리하기 전에 만든다
     stopPickListeners();
-    const selector = buildSelector(el);
     let index = 0;
     try {
-      const list = document.querySelectorAll(selector);
-      index = Array.from(list).indexOf(el);
+      const list = deepAll(selector);
+      index = list.indexOf(el);
       if (index < 0) index = 0;
     } catch (_) {}
     const source = isFormField(el) ? "value" : "innerText";

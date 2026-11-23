@@ -68,6 +68,13 @@ globalThis.chrome = { storage: { sync, session, local } };
 const store = await import("../src/lib/login-store.js");
 const vault = await import("../src/lib/vault.js");
 const { decryptString, encryptString } = await import("../src/lib/crypto.js");
+const devicePrefs = await import("../src/lib/device-prefs.js");
+
+// 기본값은 「잠그지 않음 (이 PC 기억)」 — 아래 시간 잠금 검증은 사용자가 시간 잠금을 고른 상태로 돌린다
+eq((await devicePrefs.getDevicePrefs()).vaultNeverLock, true, "기본값: 자동 로그인 잠그지 않음");
+await devicePrefs.setDevicePrefs({ vaultNeverLock: false });
+eq((await devicePrefs.getDevicePrefs()).otpNeverLock, true, "한쪽만 바꾸면 다른 쪽(OTP)은 기본값 유지");
+eq(local.data.get(devicePrefs.L_DEVICE_PREFS), { vaultNeverLock: false }, "바꾼 항목만 저장");
 
 const MASTER = "master-pass-1234";
 const NEW_MASTER = "new-master-9876";
@@ -281,10 +288,9 @@ eq(await vault.isInitialized(), true, "금고 생성됨");
 
 // ---- 잠그지 않음 (이 PC 기억) -------------------------------------------
 console.log("vault: 잠그지 않음 (이 PC 기억)");
-const devicePrefs = await import("../src/lib/device-prefs.js");
 const PW = "fresh-master-1234";
-eq((await vault.status()).neverLock, false, "기본은 시간 잠금");
-eq(local.data.has(devicePrefs.L_VAULT_KEY), false, "기본은 디스크(local)에 키를 두지 않음");
+eq((await vault.status()).neverLock, false, "시간 잠금을 고른 상태");
+eq(local.data.has(devicePrefs.L_VAULT_KEY), false, "시간 잠금이면 디스크(local)에 키를 두지 않음");
 
 await vault.setNeverLock(true);
 eq(local.data.has(devicePrefs.L_VAULT_KEY), true, "풀린 상태에서 켜면 바로 이 PC 에 기억");

@@ -5,7 +5,8 @@
 //  · 주입 전 서비스 워커가 origin을 검증하지만, 주입~입력 사이에 페이지가 이동할 수 있다.
 //    → 입력 직전에 콘텐츠 스크립트가 **다시 한 번 location.origin을 확인**한다.
 //  · 비밀번호는 콘솔에 출력하지 않고, 입력 후 지역 변수 참조를 끊는다.
-//  · iframe 내부 요소는 다루지 않는다(document 범위만 조회).
+//  · iframe 은 **같은 출처**만, 셀렉터에 프레임 경로("iframe셀렉터 >>> 안쪽셀렉터")가 있을 때만 들어간다.
+//    다른 출처 iframe 은 브라우저가 막으므로 다루지 않는다(그쪽 프레임에는 스크립트를 넣지 않는다).
 
 (() => {
   if (window.__uaAutofillLoaded) return;
@@ -15,9 +16,26 @@
   const BUTTON_ENABLE_WAIT = 2000;
 
   // ---- 요소 조회 / 대기 --------------------------------------------------
+  const FRAME_SEP = /\s*>>>\s*/;
+
+  function frameDoc(el) {
+    if (!el || !/^(IFRAME|FRAME)$/.test(el.tagName)) return null;
+    try {
+      return el.contentDocument || null;
+    } catch (_) {
+      return null; // 다른 출처
+    }
+  }
+
   function qs(selector) {
     try {
-      return document.querySelector(selector);
+      const parts = String(selector).split(FRAME_SEP);
+      let doc = document;
+      for (let i = 0; i < parts.length - 1; i++) {
+        doc = frameDoc(doc.querySelector(parts[i]));
+        if (!doc) return null;
+      }
+      return doc.querySelector(parts[parts.length - 1]);
     } catch (_) {
       return null; // 잘못된 셀렉터
     }
@@ -25,14 +43,20 @@
 
   function selectorValid(selector) {
     try {
-      document.createDocumentFragment().querySelector(selector);
+      const frag = document.createDocumentFragment();
+      const parts = String(selector).split(FRAME_SEP);
+      if (parts.some((p) => !p)) return false;
+      parts.forEach((p) => frag.querySelector(p));
       return true;
     } catch (_) {
       return false;
     }
   }
 
-  /** 동적으로 생성되는 로그인 폼(SPA)을 위해 MutationObserver로 대기 */
+  /**
+   * 동적으로 생성되는 로그인 폼(SPA)을 위해 MutationObserver로 대기.
+   * iframe 안쪽 변화는 최상위 문서의 관찰에 잡히지 않으므로 프레임 경로가 있으면 짧은 주기로도 다시 찾는다.
+   */
   function waitForEl(selector, timeoutMs) {
     const now = qs(selector);
     if (now) return Promise.resolve(now);
@@ -43,8 +67,15 @@
         done = true;
         obs.disconnect();
         clearTimeout(timer);
+        clearInterval(poll);
         resolve(el);
       };
+      const poll = FRAME_SEP.test(selector)
+        ? setInterval(() => {
+            const el = qs(selector);
+            if (el) finish(el);
+          }, 200)
+        : 0;
       const obs = new MutationObserver(() => {
         const el = qs(selector);
         if (el) finish(el);
@@ -80,9 +111,12 @@
   // ---- 값 입력 (React/Vue 제어 컴포넌트 대응) ----------------------------
   // React는 value를 자체 추적하므로 el.value 직접 대입은 무시될 수 있다.
   // 네이티브 setter를 통해 대입한 뒤 bubbles:true 이벤트를 발생시켜야 상태가 갱신된다.
+  // iframe 안 요소는 그 프레임의 생성자를 써야 한다(instanceof 는 프레임마다 다름).
+  const winOf = (el) => (el.ownerDocument && el.ownerDocument.defaultView) || window;
+
   function setNativeValue(el, value) {
-    const proto =
-      el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const w = winOf(el);
+    const proto = el.tagName === "TEXTAREA" ? w.HTMLTextAreaElement.prototype : w.HTMLInputElement.prototype;
     const desc = Object.getOwnPropertyDescriptor(proto, "value");
     if (desc && desc.set) desc.set.call(el, value);
     else el.value = value;
