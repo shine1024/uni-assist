@@ -10,7 +10,19 @@ import { initBackupUI } from "./backup.js";
 import { initOtpUI, onOtpShown } from "./otp.js";
 import { comboFromEvent, isMacPlatform, isTypingTarget, needsTypingGuard, readHotkeys } from "../lib/hotkey.js";
 import { K_SETTINGS } from "../lib/login-store.js";
-import { K_NAV_ORDER, moveItem, normalizeOrder } from "../lib/nav-order.js";
+import {
+  K_NAV_ORDER,
+  K_START_VIEW,
+  L_LAST_VIEW,
+  START_FIRST,
+  START_LAST,
+  moveItem,
+  navKeyAction,
+  navKeyLabel,
+  normalizeOrder,
+  resolveStartView,
+  stepView,
+} from "../lib/nav-order.js";
 import {
   DEFAULT_COMBINE,
   K_SITE_RULES,
@@ -584,9 +596,14 @@ initClaudeUI({ showView: (v) => showView(v) });
 initBackupUI({ toast });
 initOtpUI({ showView: (v) => showView(v), toast });
 
+let currentView = "extract";
+
 function showView(name) {
+  if (!VIEWS.includes(name)) return;
+  currentView = name;
   VIEWS.forEach((v) => $(`#view-${v}`).classList.toggle("hidden", v !== name));
   $$(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
+  chrome.storage.local.set({ [L_LAST_VIEW]: name }).catch(() => {}); // 「마지막으로 본 메뉴」용 (이 PC 에만)
   onViewShown(name); // 자동 로그인/설정 화면은 열릴 때마다 최신 상태로
   onOtpShown(name);
   if (name === "approval") onApprovalShown();
@@ -605,12 +622,14 @@ $("#nav").addEventListener("click", (e) => {
   const buttons = () => $$(".nav-btn", nav);
   const currentOrder = () => buttons().map((b) => b.dataset.view);
 
+  const isMac = isMacPlatform();
   function apply(order) {
     const byView = new Map(buttons().map((b) => [b.dataset.view, b]));
-    normalizeOrder(order, VIEWS).forEach((v) => {
+    normalizeOrder(order, VIEWS).forEach((v, i) => {
       const b = byView.get(v);
       nav.appendChild(b);
-      b.title = "드래그해서 순서 변경";
+      const name = (b.querySelector("span") || b).innerText.replace(/\s+/g, " ").trim();
+      b.title = `${name} (${navKeyLabel(i + 1, isMac)}) · 드래그해서 순서 변경`;
     });
   }
 
@@ -669,6 +688,59 @@ $("#nav").addEventListener("click", (e) => {
     clearMarks();
     dragging = null;
   });
+
+  // 메뉴 이동 단축키 (패널에 포커스가 있을 때) — Alt+1~9 / Alt+←→ (Mac ⌃1~9 / ⌥←→)
+  window.addEventListener("keydown", (e) => {
+    const act = navKeyAction(e, isMac);
+    if (!act) return;
+    // ←→ 는 입력 중이면 커서 이동(Mac ⌥←→ 단어 이동)에 양보한다
+    if (act.step && isTypingTarget(e.target)) return;
+    const order = currentOrder();
+    const next = act.step ? stepView(order, currentView, act.step) : order[act.index];
+    if (!next) return;
+    e.preventDefault();
+    showView(next);
+    const b = buttons().find((x) => x.dataset.view === next);
+    if (b && document.activeElement && nav.contains(document.activeElement)) b.focus();
+  });
+})();
+
+// ---- 시작 화면 설정 (설정 > 화면) ---------------------------------------------
+(function startViewSetting() {
+  const sel = $("#start-view");
+  const options = () => {
+    // 메뉴 이름은 버튼에서 가져온다 (순서는 지금 메뉴 순서)
+    const fixed = [
+      [START_FIRST, "메뉴 첫 번째 (드래그로 맨 앞에 둔 메뉴)"],
+      [START_LAST, "마지막으로 본 메뉴"],
+    ];
+    const views = $$(".nav-btn").map((b) => [
+      b.dataset.view,
+      (b.querySelector("span") || b).innerText.replace(/\s+/g, " ").trim(),
+    ]);
+    return [...fixed, ...views];
+  };
+  async function render() {
+    const { [K_START_VIEW]: pref } = await chrome.storage.sync.get(K_START_VIEW);
+    sel.replaceChildren(
+      ...options().map(([v, label]) => {
+        const o = document.createElement("option");
+        o.value = v;
+        o.textContent = label;
+        return o;
+      })
+    );
+    sel.value = [START_LAST, ...VIEWS].includes(pref) ? pref : START_FIRST;
+  }
+  sel.addEventListener("change", async () => {
+    await chrome.storage.sync.set({ [K_START_VIEW]: sel.value }).catch(() => toast("저장하지 못했습니다"));
+    toast("시작 화면을 바꿨어요");
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "sync" && (changes[K_START_VIEW] || changes[K_NAV_ORDER])) render();
+  });
+  $("#nav-keys").textContent = isMacPlatform() ? "⌃숫자 · ⌥←→" : "Alt+숫자 · Alt+←→";
+  render();
 })();
 
 // ---- 현재 탭 사이트 따라가기 ------------------------------------------------
@@ -713,6 +785,16 @@ window.addEventListener("pagehide", () => flushSave());
 // ---- 초기화 --------------------------------------------------------------
 (async function init() {
   $("#app-version").textContent = `v${chrome.runtime.getManifest().version}`;
+  // 시작 화면: 메뉴 첫 번째(기본) / 마지막으로 본 메뉴 / 지정한 메뉴
+  try {
+    const [bag, loc] = await Promise.all([
+      chrome.storage.sync.get([K_START_VIEW, K_NAV_ORDER]),
+      chrome.storage.local.get(L_LAST_VIEW),
+    ]);
+    showView(resolveStartView(bag[K_START_VIEW], bag[K_NAV_ORDER], loc[L_LAST_VIEW], VIEWS));
+  } catch (_) {
+    /* 기본 화면(텍스트 추출) 그대로 */
+  }
   await migrateLegacyStorage(chrome.storage.local, uid).catch(() => {});
   await switchSite();
   renderPresets();

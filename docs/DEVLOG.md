@@ -3,6 +3,12 @@
 > 시간순 변경 기록(요약). 한 줄~몇 줄로 간결하게. 상세는 `sessions/`의 세션 로그 참고.
 > 형식: `## YYYY-MM-DD  vX.Y.Z (선택)` → 변경 항목 불릿.
 
+## 2026-11-23  v0.12.0 — 시작 화면 설정 · 메뉴 이동 단축키
+- 패널 시작 화면: 기본 **메뉴 첫 번째**(드래그 순서의 맨 앞, 이전엔 항상 텍스트 추출) / 마지막으로 본 메뉴 / 특정 메뉴. 설정 → 「화면」 카드
+  설정은 `storage.sync` `ua_start_view`(동기화·백업), 마지막 메뉴는 `storage.local` `ua_device_last_view`(이 PC 만). 잠금 때문에 보류된 F2 로그인은 여전히 잠금 화면 우선
+- 메뉴 이동 단축키(패널 포커스 시): `Alt+1~9`·`Alt+←/→` (Mac `⌃1~9`·`⌥←/→`). 입력칸에서는 ←→ 를 가로채지 않음. 메뉴 버튼 툴팁에 키 표시
+- 로직은 `src/lib/nav-order.js`(`resolveStartView`·`stepView`·`navKeyAction`), 테스트 `tools/test-nav-order.mjs`
+
 ## 2026-11-23  v0.11.0 — 자동 잠금 기본값 「잠그지 않음」
 - 자동 로그인·OTP 자동 잠금 기본값을 「잠그지 않음 (이 PC 기억)」으로 변경(`DEFAULT_NEVER_LOCK`, `src/lib/device-prefs.js`). 시간 잠금을 고른 PC(false 저장)는 그대로
 - `setDevicePrefs` 가 바꾼 항목만 저장 — 한쪽을 고르면 다른 쪽이 false 로 굳던 문제 수정. 시간 잠금 값(1시간·30분)은 시간 잠금을 고를 때의 기본으로 유지

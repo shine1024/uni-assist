@@ -499,6 +499,21 @@
           </p>
         </section>
 
+        <!-- 화면 -->
+        <section class="card">
+          <div class="card-head">
+            <h2><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>화면</h2>
+          </div>
+          <div class="combine-opts">
+            <label for="start-view">시작 화면</label>
+            <select id="start-view"></select>
+          </div>
+          <p class="muted hint-text">
+            패널을 열 때 처음 보일 메뉴입니다. 기본은 <b>메뉴 첫 번째</b> — 위 메뉴를 드래그해 맨 앞에 둔 메뉴가 열립니다.
+            단축키로 자동 로그인하다 잠겨 있으면 이 설정과 상관없이 잠금 화면이 먼저 뜹니다.
+          </p>
+        </section>
+
         <!-- 단축키 -->
         <section class="shortcut card">
           <div class="card-head">
@@ -530,6 +545,10 @@
                 <button id="btn-capture-copy-hotkey" class="btn btn-sm" data-hk="copy">키 지정</button>
                 <label class="chk"><input type="checkbox" id="copy-hotkey-enabled" /> 사용</label>
               </span>
+            </li>
+            <li>
+              <span>메뉴 이동 <span class="muted">(패널에서)</span></span>
+              <span class="hk-row"><span class="kbd" id="nav-keys">…</span></span>
             </li>
           </ul>
           <label class="chk">
