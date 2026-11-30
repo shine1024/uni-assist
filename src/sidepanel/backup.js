@@ -3,6 +3,7 @@ import { K_SITE_RULES } from "../lib/site-rules.js";
 import { backupFileName, buildBackup, isBackupLocalKey, parseBackup, summarizeBackup, SYNC_PREFIX } from "../lib/backup.js";
 import * as vault from "../lib/vault.js";
 import { OTP_LOCAL_PREFIX } from "../lib/otp-store.js";
+import { deleteAllRecordings } from "../lib/recording-db.js";
 import { isResetConfirmed, RESET_CONFIRM_WORD, wipeStorage, WIPE_ALL, WIPE_DEVICE } from "../lib/wipe.js";
 
 const $ = (s) => document.querySelector(s);
@@ -74,7 +75,7 @@ async function wipe(scope) {
     ? "이 PC 데이터와 동기화 데이터(자동 로그인 사이트·계정·금고, 설정, 슬랙 앱 정보)를 모두 지웁니다.\n\n" +
       "⚠ 크롬 동기화가 켜져 있으면 다른 PC 와 구글 서버에서도 지워집니다.\n" +
       "이 PC 에서만 지우려면 취소하고 먼저 크롬에서 로그아웃(동기화 끄기)하세요."
-    : "OTP 인증기, 슬랙·Claude 연결, 「잠그지 않음」 기억, 텍스트 추출 규칙·프리셋을 이 PC 에서 지웁니다.\n" +
+    : "OTP 인증기, 슬랙·Claude 연결, 「잠그지 않음」 기억, 텍스트 추출 규칙·프리셋, 회의 녹음을 이 PC 에서 지웁니다.\n" +
       "동기화되는 자동 로그인 사이트·계정은 암호화된 채로 남습니다.";
   if (!confirm(`${all ? "전체 초기화" : "이 PC 데이터 지우기"}\n\n${what}\n\n계속할까요?`)) return;
 
@@ -93,6 +94,9 @@ async function wipe(scope) {
   await chrome.runtime.sendMessage({ type: "APPROVAL_DISCONNECT" }).catch(() => null);
   await chrome.runtime.sendMessage({ type: "OTP_LOCK" }).catch(() => {});
   await vault.lock().catch(() => {});
+  // 회의 녹음: 진행 중이면 저장하지 않고 끝낸 뒤 녹음 DB 를 통째로 지운다 (백업에는 들어가지 않는다)
+  await chrome.runtime.sendMessage({ target: "offscreen", type: "REC_CANCEL" }).catch(() => {});
+  await deleteAllRecordings().catch(() => {});
   await wipeStorage({ sync: chrome.storage.sync, local: chrome.storage.local, session: chrome.storage.session }, scope);
 
   toast(all ? "전체 초기화했어요 — 패널을 다시 불러옵니다" : "이 PC 데이터를 지웠어요 — 패널을 다시 불러옵니다");

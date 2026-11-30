@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <title>마이크 권한 — Uni-Assist 도우미</title>
+    <link rel="stylesheet" href="../sidepanel/sidepanel.css" />
+    <style>
+      body { max-width: 520px; margin: 48px auto; padding: 0 16px; }
+      .card { display: flex; flex-direction: column; gap: 10px; }
+      h1 { font-size: 18px; margin: 0; }
+      p { margin: 0; line-height: 1.6; font-size: 13px; }
+      .ok { color: var(--accent); }
+    </style>
+  </head>
+  <body>
+    <section class="card">
+      <h1>회의 녹음 — 마이크 권한</h1>
+      <p class="muted">권한 창이 뜨면 <b>「사이트 방문 시 허용」</b>을 고르세요(「이번에만 허용」은 녹음에 적용되지 않아요). 녹음은 사이드 패널을 닫아도 계속되도록 보이지 않는 확장 문서에서 합니다. 그 문서는 권한 창을 띄울 수 없어서, 여기서 한 번만 허용해 주세요. 허용은 이 확장에만 적용되고, 녹음은 패널에서 「녹음 시작」을 누를 때만 합니다.</p>
+      <div><button id="btn-allow" class="btn btn-primary">마이크 허용</button></div>
+      <p id="msg"></p>
+    </section>
+    <script type="module" src="mic-permission.js"></script>
+  </body>
+</html>

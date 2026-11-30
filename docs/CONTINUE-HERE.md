@@ -9,7 +9,26 @@
 ## 📌 한 줄 요약
 크롬 사이드 패널 확장 **"Uni-Assist 도우미"**. 기능 — ① **텍스트 추출**(요소 다중 선택 → 연결 → 복사, 사이트별 규칙, `Ctrl+Shift+Y` 단축키 복사) ② **자동 로그인/로그아웃**(사이트별 ID/PW 등록, `F2` 로 로그인·로그아웃, AES-256-GCM 암호화, PC 간 동기화) ③ **OTP 인증기**(TOTP 코드 확인·복사, 화면 QR 스캔, Google OTP 내보내기 가져오기, 이 PC 에만 암호화 저장) ④ **유니클라우드 2차 인증**(슬랙 DM 에서 인증번호 가져오기, 복사, 현재 탭 입력, 포털 자동 입력) ⑤ **Claude 로그인 인증**(슬랙 DM 의 보안 링크를 숨긴 탭으로 열어 코드 읽기 → claude.ai 로그인 화면 자동 입력) + 패널 토글 `F4`. **v0.8.0.**
 
-## ✅ 현재 상태 (last updated: 2026-11-13)
+## ✅ 현재 상태 (last updated: 2026-11-30)
+
+### 2026-11-30 회의 녹음 추가 (v0.13.0) · **미커밋**
+- 새 메뉴 「회의 녹음」(06), 설정 07. 마이크만 녹음(회의실 용도), opus 32kbps(1시간 ≈ 14MB)
+- 녹음은 오프스크린 문서(`src/offscreen/recorder.js`)에서 → 패널을 닫아도 계속. 10초마다 조각을 IndexedDB(`ua_recordings`)에 저장,
+  크롬이 꺼지면 다음에 패널을 열 때 남은 조각으로 「중간 저장분 복구」
+- 오프스크린 문서는 권한 창을 못 띄워 처음 한 번 `src/recorder/mic-permission.html` 탭에서 허용
+- 파일: `src/lib/recorder.js`, `src/lib/recording-db.js`, `src/offscreen/recorder.js`, `src/sidepanel/recorder.js`, `src/recorder/*`, `tools/test-recorder.mjs`
+- 변경: `service-worker.js`(USER_MEDIA, `REC_ENSURE`), `offscreen.html`, `sidepanel.html/js/css`, `icons.js`(mic·stop·pause), `backup.js`(데이터 지우기에 녹음 포함), 매니페스트 0.13.0
+- 확인: Playwright 크로미움(가짜 마이크)에서 권한 탭 → 시작·일시정지·패널 닫았다 열기·정지·다운로드(webm)·재생·복구까지 통과
+- 실시간 자막(`src/sidepanel/captions.js`): Web Speech API `ko-KR`, **패널에서** 동작(패널 닫으면 자막만 멈춤). 소리가 구글 서버로 감(사용자 동의함).
+  크롬 기본 마이크로 들음. 문장마다 `meta.transcript` 에 `{t, text}` 저장 → 목록에서 「자막 보기」·복사·.txt. 가짜 인식기로 재시작·다시 열기·일시정지·끄기 확인
+- 녹음 시작 실패 시 크롬 오류(`이름: 메시지`)를 패널에 표시. 「이번에만 허용」(녹음 문서엔 안 통함)·Mac 시스템 마이크 꺼짐(`SYSTEM_DENIED`) 안내
+- **사용자 보고: 실제 크롬에서 「마이크 연결이 끊겨 녹음을 마치고 저장」이 자주 뜸 — 원인 미확인**
+  → 녹음기가 오디오 그래프 출력(MediaStreamDestination)을 녹음하도록 바꿈. 마이크 트랙이 끝나면 최대 6번 다시 열어 바꿔 끼움(끊긴 동안 무음),
+    고른 마이크가 없으면 기본 마이크로. 실패하면 오류(`endDetail`)와 함께 저장. 끊긴 횟수는 `meta.drops`. CDP 로 강제로 끊어 확인(2번 재연결, 16초 한 파일로 재생)
+  → 「이번에만 허용」이면 권한이 풀리며 트랙이 끝나는 것으로 의심 — 재연결 실패 오류가 NotAllowedError 면 그 경우
+- 재생바가 오른쪽 끝에서 왼쪽으로 가던 문제: MediaRecorder webm 에 길이(Duration)가 없어서. `src/lib/webm-duration.js` 가 재생·다운로드 때
+  Info 에 Duration 을 써 넣음(앞부분만 다시 씀, DB 원본은 그대로). 실제 녹음으로 확인: 원래 길이 ∞ → 22.941초, 20초로 이동 OK, ffprobe 도 길이 읽음
+- **미확인 (실제 크롬)**: 실제 음성 인식 정확도(회의실 거리), 실제 사이드 패널에서 권한 흐름, 실제 회의실 마이크 음질, 1시간 넘는 녹음, PC 잠자기 후 동작. webm 길이 정보는 재생·다운로드 때 써 넣음(아래)
 
 ### 2026-11-13 Claude 로그인 인증 추가 (v0.8.0) — 설계: [`CLAUDE-LOGIN.md`](CLAUDE-LOGIN.md) · **실제 크롬에서 로그인 확인**
 - 새 메뉴 「Claude 로그인 인증」(05), 설정 06. 슬랙 연결은 유니클라우드와 공유. 결정 D1~D4 는 설계 문서

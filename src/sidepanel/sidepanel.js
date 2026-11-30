@@ -8,6 +8,7 @@ import { initApprovalUI, onApprovalShown } from "./approval.js";
 import { initClaudeUI, onClaudeShown } from "./claude-login.js";
 import { initBackupUI } from "./backup.js";
 import { initOtpUI, onOtpShown } from "./otp.js";
+import { initRecorderUI, onRecorderShown } from "./recorder.js";
 import { comboFromEvent, isMacPlatform, isTypingTarget, needsTypingGuard, readHotkeys } from "../lib/hotkey.js";
 import { K_SETTINGS } from "../lib/login-store.js";
 import {
@@ -590,11 +591,12 @@ function toast(msg) {
 })();
 
 // ---- 메뉴(뷰) 전환 -------------------------------------------------------
-const VIEWS = ["extract", "login", "otp", "approval", "claude", "settings"];
+const VIEWS = ["extract", "login", "otp", "approval", "claude", "recorder", "settings"];
 initApprovalUI();
 initClaudeUI({ showView: (v) => showView(v) });
 initBackupUI({ toast });
 initOtpUI({ showView: (v) => showView(v), toast });
+initRecorderUI({ toast });
 
 let currentView = "extract";
 
@@ -608,6 +610,7 @@ function showView(name) {
   onOtpShown(name);
   if (name === "approval") onApprovalShown();
   if (name === "claude") onClaudeShown();
+  onRecorderShown(name === "recorder");
 }
 
 $("#nav").addEventListener("click", (e) => {

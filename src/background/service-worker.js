@@ -145,8 +145,8 @@ async function setupOffscreen() {
   try {
     await chrome.offscreen.createDocument({
       url: "src/offscreen/offscreen.html",
-      reasons: ["CLIPBOARD", "BLOBS"],
-      justification: "조합 결과·OTP 코드를 클립보드에 복사하고, OTP 등록용 QR 이미지를 해석",
+      reasons: ["CLIPBOARD", "BLOBS", "USER_MEDIA"],
+      justification: "조합 결과·OTP 코드를 클립보드에 복사하고, OTP 등록용 QR 이미지를 해석하고, 회의를 녹음(마이크)",
     });
   } catch (e) {
     // 동시 생성 경합 등은 무시 (이미 존재하면 OK)
@@ -424,6 +424,13 @@ async function runAutoLogin(opts = {}) {
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg) return;
   if (msg.target === "offscreen") return; // 오프스크린 문서가 받는 메시지
+  if (msg.type === "REC_ENSURE") {
+    // 회의 녹음: 녹음은 오프스크린 문서가 한다. 패널은 문서를 띄워 달라고만 하고, 시작·정지는 문서에 직접 보낸다
+    // 확장 자신의 페이지만 (패널을 탭으로 연 경우 포함). 웹페이지 스크립트는 sender.url 이 그 페이지 주소라 걸러진다
+    if (sender.id !== chrome.runtime.id || !String(sender.url || "").startsWith(`chrome-extension://${chrome.runtime.id}/`)) return;
+    setupOffscreen().then(() => sendResponse({ ok: true }));
+    return true;
+  }
   const otpRun = otpAction(msg, { copyText: copyToClipboard, decodeQr });
   if (otpRun) {
     // OTP 비밀키·코드를 다루므로 확장 페이지(사이드 패널)에서만 받는다 — 웹페이지 스크립트는 거절

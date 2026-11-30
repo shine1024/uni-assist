@@ -781,3 +781,53 @@ b { font-weight: 600; }
 .otp-secret-box { margin-top: 8px; padding: 10px; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .otp-secret-box code { display: block; word-break: break-all; font-size: 12px; user-select: all; }
 .otp-secret-box code + code { margin-top: 6px; font-size: 10px; color: var(--muted); }
+
+/* ===== 회의 녹음 ===== */
+.rec-time { font: 500 34px/1.1 var(--mono); letter-spacing: 1px; margin: 2px 0 8px; font-variant-numeric: tabular-nums; }
+.rec-card.recording .rec-time { color: var(--danger); }
+.rec-card.paused .rec-time { color: var(--muted); }
+.kbd.rec-on { color: var(--danger); border-color: var(--danger); background: var(--danger-wash); }
+.rec-meter { height: 6px; border-radius: var(--pill); background: var(--panel-2); overflow: hidden; margin-bottom: 8px; }
+.rec-meter i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.12s linear; }
+.rec-meter.off { opacity: 0.35; }
+.rec-sub { margin-bottom: 6px; min-height: 1em; }
+.rec-setup { display: flex; flex-direction: column; gap: 8px; }
+.rec-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.rec-field input { width: 100%; }
+.rec-mic-row { display: flex; gap: 6px; align-items: center; }
+.rec-mic-row select { flex: 1; min-width: 0; }
+.rec-note { margin: 10px 0 0; font-size: 11px; }
+.rec-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.rec-item { background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; }
+.rec-item-head { display: flex; align-items: center; gap: 6px; }
+.rec-item-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-item-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.rec-item-meta .warn { color: var(--danger); }
+.rec-item audio { width: 100%; height: 32px; margin-top: 8px; }
+.rec-item-actions { display: flex; gap: 2px; flex: none; }
+.nav-btn.rec-live::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: calc(50% - 16px);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+#rec-msg { white-space: pre-line; }
+.rec-stt-opt { margin-top: 2px; }
+.rec-captions {
+  max-height: 220px; overflow-y: auto; margin: 0 0 8px; padding: 8px 10px;
+  background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  font-size: 13px; line-height: 1.6;
+}
+.rec-captions p { margin: 0 0 2px; }
+.rec-captions time { color: var(--faint); font: 11px var(--mono); margin-right: 6px; }
+.rec-interim { color: var(--muted); }
+.rec-transcript { margin-top: 8px; }
+.rec-transcript pre {
+  margin: 0; max-height: 240px; overflow: auto; padding: 8px; white-space: pre-wrap; word-break: break-all;
+  background: var(--bg); border-radius: var(--radius-xs); font: 12px/1.6 var(--font);
+}
+.rec-transcript .result-actions { margin-top: 6px; }

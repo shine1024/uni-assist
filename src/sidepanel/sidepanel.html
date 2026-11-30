@@ -22,6 +22,7 @@
       <button class="nav-btn" data-view="otp" title="OTP 인증기"><svg class="ic" aria-hidden="true"><use href="#i-otp"/></svg><span>OTP 인증기</span></button>
       <button class="nav-btn" data-view="approval" title="유니클라우드 2차 인증"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg><span>유니클라우드<br />2차 인증</span></button>
       <button class="nav-btn" data-view="claude" title="Claude 로그인 인증"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg><span>Claude<br />로그인 인증</span></button>
+      <button class="nav-btn" data-view="recorder" title="회의 녹음"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg><span>회의<br />녹음</span></button>
       <button class="nav-btn" data-view="settings"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg><span>설정</span></button>
     </nav>
 
@@ -371,10 +372,68 @@
         </section>
       </div>
 
+      <!-- ================= 회의 녹음 (마이크) ================= -->
+      <div class="view hidden" id="view-recorder">
+        <section class="feature-head">
+          <h2><span class="eyebrow">06 / RECORD</span>회의 녹음</h2>
+        </section>
+
+        <section class="card rec-card">
+          <div class="card-head">
+            <h2><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>녹음</h2>
+            <span class="kbd" id="rec-state">대기</span>
+          </div>
+          <div class="rec-time" id="rec-time">00:00</div>
+          <div class="rec-meter" id="rec-meter" title="마이크 입력 크기"><i id="rec-meter-bar"></i></div>
+          <p class="muted hint-text rec-sub" id="rec-sub"></p>
+          <div class="rec-captions hidden" id="rec-captions" aria-live="polite">
+            <div id="rec-captions-lines"></div>
+            <span class="rec-interim" id="rec-interim"></span>
+          </div>
+          <p class="muted hint-text hidden" id="rec-stt-msg"></p>
+
+          <div class="rec-setup" id="rec-setup">
+            <label class="rec-field">
+              <span class="muted">이름</span>
+              <input type="text" id="rec-name" maxlength="100" placeholder="회의 녹음 (비우면 날짜·시각)" />
+            </label>
+            <label class="rec-field">
+              <span class="muted">마이크</span>
+              <span class="rec-mic-row">
+                <select id="rec-mic"><option value="">기본 마이크</option></select>
+                <button id="btn-rec-mics" class="btn btn-icon btn-sm" title="마이크 목록 새로고침"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+              </span>
+            </label>
+          </div>
+          <label class="chk chk-block rec-stt-opt">
+            <input type="checkbox" id="rec-stt" />
+            <span>실시간 자막 (한국어)<br /><span class="muted">녹음하는 동안 말소리를 글자로 보여 주고 녹음과 함께 저장합니다. 크롬 음성 인식을 쓰므로 소리가 구글 서버로 보내져 글자로 바뀝니다. 패널이 열려 있을 때만 받아 적고, 자막은 크롬 기본 마이크로 듣습니다.</span></span>
+          </label>
+
+          <div class="result-actions">
+            <button id="btn-rec-perm" class="btn btn-ghost btn-sm hidden">마이크 권한 허용</button>
+            <button id="btn-rec-pause" class="btn btn-ghost btn-sm hidden">일시정지</button>
+            <button id="btn-rec-stop" class="btn btn-danger btn-sm hidden"><svg class="ic" aria-hidden="true"><use href="#i-stop"/></svg><span>정지·저장</span></button>
+            <button id="btn-rec-start" class="btn btn-primary btn-sm"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg><span>녹음 시작</span></button>
+          </div>
+          <p class="hint-text hidden" id="rec-msg"></p>
+          <p class="muted hint-text rec-note">패널을 닫아도 녹음은 계속됩니다. 크롬을 끄거나 PC 가 잠자기에 들어가면 멈추고, 그때까지 녹음된 부분은 남습니다. 녹음은 이 PC 에만 저장되고 동기화·백업에는 들어가지 않습니다.</p>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2><svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg>녹음 목록 <span class="muted" id="rec-count"></span></h2>
+          </div>
+          <ul class="rec-list" id="rec-list"></ul>
+          <p class="muted hint-text hidden" id="rec-empty">아직 녹음이 없어요.</p>
+          <p class="muted hint-text" id="rec-usage"></p>
+        </section>
+      </div>
+
       <!-- ================= 설정 ================= -->
       <div class="view hidden" id="view-settings">
         <section class="feature-head">
-          <h2><span class="eyebrow">06 / SYSTEM</span>설정</h2>
+          <h2><span class="eyebrow">07 / SYSTEM</span>설정</h2>
         </section>
         <!-- 보안 -->
         <section class="card" id="security-card">
